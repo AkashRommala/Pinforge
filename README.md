@@ -266,6 +266,7 @@ configuration mode and RSF; 72 MHz with too few flash wait states, an ADC clock 
 source sampled too briefly reads low; an EXTI handler that only clears IMR (not PR) is entered again; I2C TRISE below the bus's rise time stretches
 every SCL clock, STOP before the last byte left DR, an ACK on the last received byte and CR1 written while START / STOP is pending are named.
 GPIO BSRR: a pin set and reset in the same write ends up set (the set half has priority, RM0008 9.2.5; fixed 16 Dec 2026, it used to end up reset).
+Bit-banding (both chips, 16 Dec 2026): the alias regions 0x22000000 (SRAM) and 0x42000000 (peripherals) work as on the Cortex-M3: a read gives the bit, a write is a read-modify-write of the target word (so on a write-1-to-clear register every set flag is cleared, as on the chip). On the LPC1768 the AHB SRAM and the GPIO block are in the bit-band region, the main SRAM is not.
 SPI parts (74HC595, W25Q, MAX7219, MCP3008, SD card, ST7735 / ILI9341) work on SPI1 (PA4-PA7, or PA15 / PB3-PB5 remapped) and SPI2 (PB12-PB15);
 examples `spi_595`, `spi_max7219`, `spi_mcp3008`, `spi_flash`, `spi_sd` (SPI2), `spi_tft`. NSS as a hardware output (SSOE) stays low while SPE = 1,
 as on the chip, so a part that latches on CS rising (MAX7219, 74HC595 RCLK) needs SPE cleared or a GPIO chip select.
