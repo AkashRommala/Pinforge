@@ -1,6 +1,6 @@
 'use strict';
 /* Builds the PinForge website into public/ from site/:
-     site/pages/*.html      fixed pages (Home, Community, Reference, New project, Debugger)
+     site/pages/*.html      fixed pages (Home, Community, Reference, New project, Debugger, Sign in, Privacy policy)
      site/courses.json      every course, module and lesson; the templates below turn it into pages
      site/partials, css, img, theme.css, base.css, site.js
    No dependencies. Run:  node tools/build-site.js   (the simulator itself is built by tools/build.js) */
@@ -485,7 +485,7 @@ function homeCourseCards() {
   }).join('\n');
 }
 function staticPage(name, out) {
-  const src = read('pages/' + name + '.html').replace('{{homeCourses}}', () => homeCourseCards()).replace('{{examples}}', () => exampleCards()).replace(/\{\{header:(\w*):(\w+)\}\}/, (m, a, v) => siteHeader(a, v));
+  const src = read('pages/' + name + '.html').replace('{{homeCourses}}', () => homeCourseCards()).replace('{{examples}}', () => exampleCards()).replace(/\{\{header:(\w*):(\w+)\}\}/, (m, a, v) => siteHeader(a, v)).replace('{{footer}}', () => FOOTER);
   const meta = k => (src.match(new RegExp(`<!-- ${k}: (.*?) -->`)) || [])[1];
   const body = src.replace(/<!--.*?-->\n/g, '');
   page(out, { title: meta('title'), css: meta('css').split(',').map(x => x.trim()), bg: meta('bg'), body, data: null });
@@ -510,16 +510,18 @@ function partNames() {
   return m;
 }
 // the Examples section of the Community page: one card per example, filtered by board and by the search box (site.js)
+// the Examples list shows EX_PAGE cards, then a Show more button adds EX_PAGE at a time (site.js; the user, 17 Dec 2026: the list keeps growing)
+const EX_PAGE = 25;
 function exampleCards() {
   const names = partNames(), B = { bluepill: 'Blue Pill', lpc1768: 'LPC1768' };
   const fl = id => EXFLAGS[id] || {};
   const list = examplesIndex().filter(e => e.id !== 'blank' && !fl(e.id).hidden).sort((a, b) => (fl(b.id).featured ? 1 : 0) - (fl(a.id).featured ? 1 : 0));
-  const cards = list.map(e => {
+  const cards = list.map((e, i) => {
     const parts = [...new Set(((e.circuit || {}).parts || []).map(q => names[q.type] || q.type))];
     const split = e.title.match(/^(.*?):\s(.*)$/), head = split ? split[1] : e.title, sub = split ? split[2] : '';
     // its circuit, drawn by the simulator (tools/build-thumbs.js), like the project cards' pictures
     const pic = fs.existsSync(path.join(SITE, 'img', 'example-' + e.id + '.webp')) ? `<div class="th"><img src="/assets/img/example-${esc(e.id)}.webp" alt="Circuit of the ${esc(head)} example" loading="lazy" style="max-height: 160px; max-width: 92%"></div>` : '';
-    return `<article class="card" data-ex="${esc(e.id)}" data-exboard="${e.board}" data-exq="${esc((e.title + ' ' + parts.join(' ') + ' ' + B[e.board]).toLowerCase())}">${pic}<div style="padding: 16px 18px 18px; display: flex; flex-direction: column; gap: 9px; flex: 1; box-sizing: border-box">`
+    return `<article class="card" data-ex="${esc(e.id)}" data-exboard="${e.board}" data-exq="${esc((e.title + ' ' + parts.join(' ') + ' ' + B[e.board]).toLowerCase())}"${i >= EX_PAGE ? ' hidden' : ''}>${pic}<div style="padding: 16px 18px 18px; display: flex; flex-direction: column; gap: 9px; flex: 1; box-sizing: border-box">`
       + `<span style="display: flex; flex-wrap: wrap; gap: 6px"><span class="tag" style="background: ${e.board === 'lpc1768' ? 'var(--ve3f1eb); color: var(--v0a4f3b)' : 'var(--ve8eefc); color: var(--v1e3a8a)'}">${B[e.board]}</span>${fl(e.id).featured ? '<span class="tag" style="background: var(--vfdf1dc); color: var(--v7a4a00)">Featured</span>' : ''}</span>`
       + `<b style="font-size: 16.5px; line-height: 1.35">${esc(head)}</b>` + (sub ? `<span style="color: var(--v4b5b55); font-size: 14px; line-height: 1.5">${esc(sub)}</span>` : '')
       + (parts.length ? `<span style="display: flex; flex-wrap: wrap; gap: 6px">${parts.map(n => `<span class="tag">${esc(n)}</span>`).join('')}</span>` : '')
@@ -531,6 +533,7 @@ function exampleCards() {
     + `<p style="margin: 0; color: var(--v4b5b55); line-height: 1.6">Ready-to-run projects with the circuit already wired. Open one in the simulator, press Run, then change it and make it yours.</p></div>`
     + `<span role="group" aria-label="Board" style="display: flex; flex-wrap: wrap; gap: 8px">${[['', 'All boards'], ['bluepill', 'Blue Pill'], ['lpc1768', 'LPC1768']].map(([b, l], i) => `<button type="button" class="tag" data-exf="${b}" aria-pressed="${i ? 'false' : 'true'}" style="border: 0; cursor: pointer; height: 30px; padding: 0 12px; font: inherit; font-size: 13px${i ? '' : '; background: var(--invbg); color: var(--invtx)'}">${l} (${n(b)})</button>`).join('')}</span></div>`
     + `<div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 290px), 1fr)); gap: 18px">\n${cards}\n</div>`
+    + `<div style="display: flex; justify-content: center"><button type="button" class="btn" data-exmore${list.length > EX_PAGE ? '' : ' hidden'} style="height: 42px; padding: 0 22px; background: var(--vffffff); color: var(--v10201a); border: 1px solid var(--vc5d3cc); cursor: pointer; font: inherit; font-weight: 600">Show more (${Math.max(0, list.length - EX_PAGE)} more)</button></div>`
     + `<p data-exnone hidden style="margin: 0; color: var(--v4b5b55)">No example matches your search.</p></section>`;
 }
 
@@ -577,6 +580,7 @@ function build() {
   staticPage('new', 'simulator/new/index.html');
   staticPage('debugger', 'debugger/index.html');
   staticPage('signin', 'signin/index.html');
+  staticPage('privacy', 'privacy/index.html');
   coursesPage();
   require('./practice-site.js')({ page, siteHeader, wrap, esc, FOOTER });
   for (const c of COURSES) {
